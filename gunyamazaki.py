@@ -867,6 +867,10 @@ def setup_commands(client_instance):
         msg_id = getattr(event, 'id', None)
         if msg_id and msg_id in processed_cmd_msg_ids:
             return
+        if msg_id:
+            if len(processed_cmd_msg_ids) > 200:
+                processed_cmd_msg_ids.clear()
+            processed_cmd_msg_ids.add(msg_id)
         sent_ok = False
         try:
             await event.reply(text)
@@ -883,11 +887,8 @@ def setup_commands(client_instance):
                         break
                 except Exception as fe:
                     logging.error(f"Fallback reply via {fk} failed: {fe}")
-        if sent_ok and msg_id:
-            processed_cmd_msg_ids.add(msg_id)
-            if len(processed_cmd_msg_ids) > 200:
-                processed_cmd_msg_ids.clear()
-                processed_cmd_msg_ids.add(msg_id)
+        if not sent_ok and msg_id:
+            processed_cmd_msg_ids.discard(msg_id)
 
     @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?(lockon|lockoff)(?:@genzetabot)?$'))
     async def lock_handler(event):
