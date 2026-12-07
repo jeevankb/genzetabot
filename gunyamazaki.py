@@ -231,6 +231,7 @@ CSV_FILE = "conversations_monday.csv"
 manual_day_override = False
 worker_rate_limited_until = {}
 processed_cmd_msg_ids = set()
+processed_lock_msg_ids = set()
 processed_human_msg_ids = set()
 cached_entities = {}
 OUR_USER_IDS = {5429173364, 8877720410}
@@ -301,7 +302,7 @@ async def get_client_entity(client_key: str):
     # 1. Dialogs pre-fetch (for human user accounts only; bot tokens cannot invoke get_dialogs)
     if client_key != "acc4" and not acc.get("bot_token"):
         try:
-            dialogs = await asyncio.wait_for(cl.get_dialogs(limit=50), timeout=8.0)
+            dialogs = await asyncio.wait_for(cl.get_dialogs(limit=100), timeout=8.0)
             for d in dialogs:
                 if d.is_group or d.is_channel:
                     d_id = getattr(d, 'id', None)
@@ -351,11 +352,11 @@ if not os.path.exists(STICKERS_DIR):
 # ACCOUNTS CONFIGURATION
 # ---------------------------------------------------------------------------
 accounts = {
-    "acc1": {"name": "Account 1", "api_id": 2282111, "api_hash": "da58a1841a16c352a2a999171bbabcad", "session": os.getenv("ACC1_SESSION"), "bot_token": None, "user_id": 5429173364},
-    "acc2": {"name": "Account 2", "api_id": 8447214, "api_hash": "9ec5782ddd935f7e2763e5e49a590c0d", "session": os.getenv("ACC2_SESSION"), "bot_token": None},
-    "acc3": {"name": "Account 3", "api_id": 22792918, "api_hash": "ff10095d2bb96d43d6eb7a7d9fc85f81", "session": os.getenv("ACC3_SESSION"), "bot_token": None},
+    "acc1": {"name": "Amon bhai", "api_id": 2282111, "api_hash": "da58a1841a16c352a2a999171bbabcad", "session": os.getenv("ACC1_SESSION"), "bot_token": None, "user_id": 5429173364},
+    "acc2": {"name": "MrFool bhai", "api_id": 8447214, "api_hash": "9ec5782ddd935f7e2763e5e49a590c0d", "session": os.getenv("ACC2_SESSION"), "bot_token": None},
+    "acc3": {"name": "Ruthvik bhai", "api_id": 22792918, "api_hash": "ff10095d2bb96d43d6eb7a7d9fc85f81", "session": os.getenv("ACC3_SESSION"), "bot_token": None},
     "acc4": {
-        "name": "Account 4 (Bot)",
+        "name": "Gun bhai",
         "api_id": 2282111,
         "api_hash": "da58a1841a16c352a2a999171bbabcad",
         "session": None,
@@ -532,12 +533,18 @@ async def chat_loop():
             # Filter out temporarily rate-limited workers
             active_workers = [k for k in all_connected if worker_rate_limited_until.get(k, 0) <= now]
             if not active_workers:
-                # If all workers hit flood limits, rest for at most 15s before re-checking
+                # Respect FloodWait cooldowns while still staying responsive to /lockoff
                 min_wait = min([max(1.0, worker_rate_limited_until.get(k, 0) - now) for k in all_connected])
-                capped_sleep = min(min_wait, 15.0)
-                logging.warning(f"All workers temporarily resting. Pausing for {capped_sleep:.1f}s...")
-                await asyncio.sleep(capped_sleep)
-                active_workers = all_connected
+                logging.warning(f"All workers in FloodWait cooldown. Waiting {min_wait:.1f}s cleanly...")
+                elapsed_wait = 0.0
+                while elapsed_wait < min_wait and bot_active:
+                    step = min(0.5, min_wait - elapsed_wait)
+                    await asyncio.sleep(step)
+                    elapsed_wait += step
+                if not bot_active:
+                    break
+                now = time.time()
+                active_workers = [k for k in all_connected if worker_rate_limited_until.get(k, 0) <= now] or all_connected
 
             # Pick preferred speaker if available, otherwise failover to an unblocked worker!
             chosen_key = csv_speaker if csv_speaker in active_workers else random.choice(active_workers)
@@ -568,12 +575,14 @@ async def chat_loop():
                     if not bot_active:
                         break
 
-                    # Double-try send: first with reply_to, then without reply_to if that fails!
+                    # Double-try send: first with reply_to, then without reply_to if that fails (never swallow FloodWaitError!)
                     try:
                         sent_msg = await asyncio.wait_for(
                             sender_client.send_message(entity, msg, reply_to=reply_msg_id),
                             timeout=10.0
                         )
+                    except FloodWaitError:
+                        raise
                     except Exception:
                         if not bot_active:
                             break
@@ -695,26 +704,29 @@ async def health_check(request):
     return web.Response(text="GenZetaBot is running safely 24/7!")
 
 async def keep_alive_pinger():
-    """Periodically pings the Render web server to keep free-tier containers from sleeping."""
-    await asyncio.sleep(60)  # Wait 1 min after startup
+    """Periodically pings the Render web server asynchronously so free-tier containers never sleep."""
+    import aiohttp
+    await asyncio.sleep(30)
     port = int(os.environ.get("PORT", 8080))
-    urls = [
-        "https://genzetabot-1-puv4.onrender.com",
-        f"http://127.0.0.1:{port}/"
-    ]
+    render_ext = (os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
+    urls = []
+    if render_ext:
+        urls.append(render_ext)
+    for u in ("https://genzetabot.onrender.com", f"http://127.0.0.1:{port}/"):
+        if u not in urls:
+            urls.append(u)
     while True:
         try:
-            import urllib.request
-            for url in urls:
-                try:
-                    req = urllib.request.Request(url, headers={'User-Agent': 'KeepAlivePinger/1.0'})
-                    with urllib.request.urlopen(req, timeout=10) as resp:
+            async with aiohttp.ClientSession() as session:
+                for url in urls:
+                    try:
+                        async with session.get(url, headers={'User-Agent': 'KeepAlivePinger/1.0'}, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                            await resp.text()
+                    except Exception:
                         pass
-                except Exception:
-                    pass
         except Exception:
             pass
-        await asyncio.sleep(600)  # Ping every 10 minutes
+        await asyncio.sleep(240)  # Ping every 4 minutes to prevent Render 15m idle sleep
 
 async def start_web_server():
     app = web.Application()
@@ -855,22 +867,27 @@ def setup_commands(client_instance):
         msg_id = getattr(event, 'id', None)
         if msg_id and msg_id in processed_cmd_msg_ids:
             return
-        if msg_id:
+        sent_ok = False
+        try:
+            await event.reply(text)
+            sent_ok = True
+        except Exception as re:
+            logging.warning(f"event.reply failed: {re}, attempting direct send fallback...")
+            for fk in ("acc4", "acc1"):
+                try:
+                    cl = clients.get(fk, {}).get("client")
+                    if cl and cl.is_connected():
+                        target_peer = await get_client_entity(fk) or getattr(event, 'input_chat', None) or event.chat_id
+                        await cl.send_message(target_peer, text)
+                        sent_ok = True
+                        break
+                except Exception as fe:
+                    logging.error(f"Fallback reply via {fk} failed: {fe}")
+        if sent_ok and msg_id:
             processed_cmd_msg_ids.add(msg_id)
             if len(processed_cmd_msg_ids) > 200:
                 processed_cmd_msg_ids.clear()
                 processed_cmd_msg_ids.add(msg_id)
-        try:
-            await event.reply(text)
-        except Exception as re:
-            logging.warning(f"event.reply failed: {re}, attempting direct send fallback...")
-            try:
-                cl = clients.get("acc1", {}).get("client") or clients.get("acc4", {}).get("client")
-                if cl and cl.is_connected():
-                    target_peer = getattr(event, 'input_chat', None) or event.chat_id
-                    await cl.send_message(target_peer, text)
-            except Exception as fe:
-                logging.error(f"Fallback reply also failed: {fe}")
 
     @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?(lockon|lockoff)(?:@genzetabot)?$'))
     async def lock_handler(event):
@@ -882,6 +899,15 @@ def setup_commands(client_instance):
             if reason:
                 await reply_safely(event, f"❌ {reason}")
             return
+
+        msg_id = getattr(event, 'id', None)
+        if msg_id and msg_id in processed_lock_msg_ids:
+            return
+        if msg_id:
+            processed_lock_msg_ids.add(msg_id)
+            if len(processed_lock_msg_ids) > 200:
+                processed_lock_msg_ids.clear()
+                processed_lock_msg_ids.add(msg_id)
             
         global chat_task, bot_active, CHAT_PAUSED
         if cmd == "lockon":
@@ -1071,6 +1097,15 @@ def setup_commands(client_instance):
             if reason:
                 await reply_safely(event, f"❌ {reason}")
             return
+
+        msg_id = getattr(event, 'id', None)
+        if msg_id and msg_id in processed_lock_msg_ids:
+            return
+        if msg_id:
+            processed_lock_msg_ids.add(msg_id)
+            if len(processed_lock_msg_ids) > 200:
+                processed_lock_msg_ids.clear()
+                processed_lock_msg_ids.add(msg_id)
         global CHAT_PAUSED
         if cmd == "pause":
             CHAT_PAUSED = True
@@ -1089,10 +1124,10 @@ def setup_commands(client_instance):
                 await reply_safely(event, f"❌ {reason}")
             return
         global MESSAGE_DELAY, AUTO_DELETE_DELAY, CHAT_PAUSED
-        MESSAGE_DELAY = 10
-        AUTO_DELETE_DELAY = 360
+        MESSAGE_DELAY = 15.0
+        AUTO_DELETE_DELAY = 777600
         CHAT_PAUSED = False
-        await reply_safely(event, "🔄 Settings reset to factory defaults (Speed: 10s, Delete: 360s).")
+        await reply_safely(event, "🔄 Settings reset to factory defaults (Speed: 15.0s, Delete: 9 days).")
 
     @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?topic(?:@genzetabot)?(?:\s+(.+))?$'))
     async def topic_handler(event):
@@ -1205,6 +1240,7 @@ def setup_commands(client_instance):
 # MAIN APPLICATION ENTRY POINT (PERSISTENT RECONNECT SUPERVISOR)
 # ---------------------------------------------------------------------------
 async def main():
+    global TARGET_CHAT_ID
     print("\n" + "="*50)
     print("   GENZETABOT - ROCK-SOLID CLASSIC EDITION")
     print("="*50)
@@ -1256,63 +1292,70 @@ async def main():
 
             if "acc4" in clients and clients["acc4"]["client"].is_connected():
                 host_client = clients["acc4"]["client"]
-                logging.info("Account 4 (Bot) online as primary command host.")
+                logging.info("Gun bhai (Bot) online as primary command host.")
             elif "acc1" in clients and clients["acc1"]["client"].is_connected():
                 host_client = clients["acc1"]["client"]
-                logging.info("Account 1 online as primary command host (Acc4 fallback).")
+                logging.info("Amon bhai online as primary command host (Gun bhai fallback).")
             else:
-                logging.error("No active host client (acc1 or acc4) available! Retrying in 10s...")
+                logging.error("No active host client (Amon bhai or Gun bhai) available! Retrying in 10s...")
                 await asyncio.sleep(10)
                 continue
 
-            # Resolve Target Chat Entity via Account 1 or Bot
+            # Resolve Target Chat Entity via Amon bhai or Gun bhai (numeric ID / dialogs first; never fail on expired invite)
             if "acc1" in clients and clients["acc1"]["client"].is_connected():
                 acc1_client = clients["acc1"]["client"]
                 target_resolved = False
 
-                # Method A: Dialogs pre-fetch
+                # Method A: Dialogs pre-fetch (limit 100 to handle large dialog lists)
                 try:
-                    dialogs = await asyncio.wait_for(acc1_client.get_dialogs(limit=30), timeout=8.0)
+                    dialogs = await asyncio.wait_for(acc1_client.get_dialogs(limit=100), timeout=8.0)
                     for d in dialogs:
                         if d.is_group or d.is_channel:
+                            d_id = getattr(d, 'id', None)
+                            ent = getattr(d, 'entity', None)
+                            ent_id = getattr(ent, 'id', None)
                             d_title = (getattr(d, 'title', '') or "").strip().lower()
-                            if any(kw in d_title for kw in ["jamghat", "joker"]):
-                                global TARGET_CHAT_ID
+                            if (
+                                d_id in ALLOWED_GROUP_IDS or
+                                ent_id in ALLOWED_GROUP_IDS or
+                                (TARGET_CHAT_ID and (d_id == TARGET_CHAT_ID or ent_id == TARGET_CHAT_ID)) or
+                                any(kw in d_title for kw in ["jamghat", "joker"])
+                            ):
                                 TARGET_CHAT_ID = utils.get_peer_id(d.entity)
                                 ALLOWED_GROUP_IDS.add(TARGET_CHAT_ID)
                                 ALLOWED_GROUP_IDS.add(d.entity.id)
+                                cached_entities["acc1"] = d.entity
                                 logging.info(f"🎯 [Target Chat] Directly resolved from dialogs: '{d.title}' (ID: {TARGET_CHAT_ID})")
                                 target_resolved = True
                                 break
                 except Exception as de:
                     logging.debug(f"Dialog pre-fetch warning: {de}")
 
-                # Method B: Check invite hash 'Elgeiny2Lk81MzRl'
-                if not target_resolved:
+                # Method B: Direct numeric TARGET_CHAT_ID lookup (safe even when invite link expired)
+                if not target_resolved and TARGET_CHAT_ID:
                     try:
-                        from telethon.tl.functions.messages import CheckChatInviteRequest
-                        c_res = await asyncio.wait_for(acc1_client(CheckChatInviteRequest("Elgeiny2Lk81MzRl")), timeout=8.0)
-                        if hasattr(c_res, 'chat'):
-                            TARGET_CHAT_ID = utils.get_peer_id(c_res.chat)
+                        entity = await asyncio.wait_for(acc1_client.get_entity(TARGET_CHAT_ID), timeout=5.0)
+                        if entity:
                             ALLOWED_GROUP_IDS.add(TARGET_CHAT_ID)
-                            ALLOWED_GROUP_IDS.add(c_res.chat.id)
-                            logging.info(f"🎯 [Target Chat] Resolved from invite link: '{getattr(c_res.chat, 'title', '')}' (ID: {TARGET_CHAT_ID})")
+                            ALLOWED_GROUP_IDS.add(entity.id)
+                            cached_entities["acc1"] = entity
+                            logging.info(f"🎯 [Target Chat] Resolved via numeric ID: {TARGET_CHAT_ID}")
                             target_resolved = True
-                    except Exception as ce:
-                        logging.debug(f"Invite check fallback warning: {ce}")
+                    except Exception as ie:
+                        logging.debug(f"Numeric ID lookup fallback warning: {ie}")
 
-                # Method C: Direct get_entity fallback
+                # Method C: Invite link fallback only if ID + dialogs didn't find it
                 if not target_resolved:
                     try:
-                        entity = await acc1_client.get_entity(TARGET_CHAT)
+                        entity = await asyncio.wait_for(acc1_client.get_entity(TARGET_CHAT), timeout=5.0)
                         TARGET_CHAT_ID = utils.get_peer_id(entity)
                         ALLOWED_GROUP_IDS.add(TARGET_CHAT_ID)
                         ALLOWED_GROUP_IDS.add(entity.id)
-                        logging.info(f"Target chat resolved via get_entity to ID: {TARGET_CHAT_ID}")
+                        logging.info(f"Target chat resolved via TARGET_CHAT link to ID: {TARGET_CHAT_ID}")
                     except Exception as e:
-                        logging.error(f"Failed to resolve TARGET_CHAT entity: {e}")
+                        logging.warning(f"Invite link resolution skipped/expired ({e}); using numeric whitelist {TARGET_CHAT_ID}.")
 
-            # If acc4 is connected, resolve TARGET_CHAT directly (not via get_dialogs)
+            # If Gun bhai (acc4) is connected, resolve TARGET_CHAT directly (not via get_dialogs)
             if "acc4" in clients and clients["acc4"]["client"].is_connected():
                 try:
                     bot_c = clients["acc4"]["client"]
@@ -1321,16 +1364,16 @@ async def main():
                         b_ent = await asyncio.wait_for(bot_c.get_entity(target_ref), timeout=5.0)
                         if b_ent:
                             cached_entities["acc4"] = b_ent
-                            logging.info(f"🎯 [Bot Acc4] Pre-cached target group entity.")
+                            logging.info("🎯 [Gun bhai (Bot)] Pre-cached target group entity.")
                 except Exception as be:
                     logging.debug(f"Bot entity resolve notice: {be}")
 
-            # Pre-warm target group entity across ALL connected accounts (acc1, acc2, acc3, acc4)
+            # Pre-warm target group entity across ALL connected accounts (Amon, MrFool, Ruthvik, Gun bhai)
             for acc_key in ("acc1", "acc2", "acc3", "acc4"):
                 if acc_key in clients and clients[acc_key]["client"].is_connected():
                     await get_client_entity(acc_key)
 
-            # Register command listeners on BOTH Bot and Acc1 once (strictly scoped to target group)
+            # Register command listeners on BOTH Gun bhai (Bot) and Amon bhai once (strictly scoped to target group)
             if host_client not in configured_clients:
                 setup_commands(host_client)
                 configured_clients.add(host_client)
@@ -1338,7 +1381,7 @@ async def main():
                 setup_commands(clients["acc1"]["client"])
                 configured_clients.add(clients["acc1"]["client"])
 
-            logging.info("Command Controllers active on Bot (@genzetabot) and Account 1.")
+            logging.info("Command Controllers active on Gun bhai (@genzetabot) and Amon bhai.")
             logging.info(f"Listening for lockon / lockoff commands strictly in {TARGET_CHAT}...")
 
             # Start Auto-Recovery Watchdog

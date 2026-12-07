@@ -33,10 +33,10 @@ FISH_VOICE_MODELS = {
 ELEVENLABS_BOT_VOICE_ID = os.getenv("ELEVENLABS_BOT_VOICE_ID", "bIHbv24MWmeRgasZH58o")
 
 ACCOUNT_NAMES = {
-    "acc1": "@ErrorMonocle (Merlin Hermis)",
-    "acc2": "@Great_lotm (Mr. Fool)",
-    "acc3": "@Ruthvikyamzaki",
-    "acc4": "GenzetaBot (@genzetabot)"
+    "acc1": "Amon bhai",
+    "acc2": "MrFool bhai",
+    "acc3": "Ruthvik bhai",
+    "acc4": "Gun bhai"
 }
 
 # ---------------------------------------------------------------------------

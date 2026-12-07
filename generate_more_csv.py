@@ -58,7 +58,7 @@ except:
     pass
 
 async def generate_chat_batch(last_id, last_time, batch_size=20):
-    prompt = f"""Generate {batch_size} lines of an authentic, chaotic, hilarious Telegram group chat between three close friends (acc1, acc2, acc3).
+    prompt = f"""Generate {batch_size} lines of an authentic, chaotic, hilarious Telegram group chat between three close friends (Amon bhai, MrFool bhai, Ruthvik bhai — using speaker keys acc1, acc2, acc3).
 
 THEME: 3 Friends talking about ANIME, SPORTS, and ACTION GAMES, and ROASTING EACH OTHER non-stop in the middle of these conversations!
 

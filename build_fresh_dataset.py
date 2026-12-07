@@ -666,7 +666,7 @@ DETAILED_CONVERSATION_THREADS = [
         "lang": "hinglish",
         "title": "Mortal Kombat Combos",
         "messages": [
-            ("acc2", "aaj mortal kombat me acc3 ko sub zero se itna pela ki controller phek diya usne"),
+            ("acc2", "aaj mortal kombat me Ruthvik bhai ko sub zero se itna pela ki controller phek diya usne"),
             ("acc3", "abe tu bas ek hi button spam kar raha tha slide vala"),
             ("acc1", "slide move block karna nhi aata kya tujhe? 😂"),
             ("acc3", "input lag tha controller ka wire loose ho gaya tha"),
@@ -717,7 +717,7 @@ DETAILED_CONVERSATION_THREADS = [
             ("acc3", "delete karde telegram abhi ke abhi, swad mar chuka h tera"),
             ("acc2", "arre spicy lag rahi thi isliye daala tha"),
             ("acc1", "hostel me reh ke dimaag ka dahi ho gaya h iska"),
-            ("acc3", "kidney stones speedrun chal raha h acc2 ka fr")
+            ("acc3", "kidney stones speedrun chal raha h MrFool bhai ka fr")
         ]
     },
     {

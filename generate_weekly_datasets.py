@@ -112,7 +112,7 @@ DAY_THEMATIC_THREADS = {
             "messages": [
                 ("acc1", "bhai lab file complete ki kisine? kal submission deadline h"),
                 ("acc2", "bhai maine index tak nhi banaya abhi tak, tu file ki baat kar raha h 😂"),
-                ("acc3", "acc1 bhai file ka photo bhej na WhatsApp pe, mai copy maar leta hu"),
+                ("acc3", "Amon bhai file ka photo bhej na WhatsApp pe, mai copy maar leta hu"),
                 ("acc1", "maine khud Google aur ChatGPT se chaapa h, thoda wording change kar liyo"),
                 ("acc2", "ChatGPT se chaapega toh external viva me pakda jayega 💀"),
                 ("acc3", "viva me jo hoga dekha jayega, pehle sign karwana zaroori h")
@@ -250,7 +250,7 @@ DAY_THEMATIC_THREADS = {
             "topic": "thursday_roasts",
             "title": "Friend Group Savage Roasts",
             "messages": [
-                ("acc2", "acc3 bhai kal Instagram pe jo reel tune share ki thi, itni cringe thi ki aankhein dhoni padi"),
+                ("acc2", "Ruthvik bhai kal Instagram pe jo reel tune share ki thi, itni cringe thi ki aankhein dhoni padi"),
                 ("acc3", "tujhe samajh nhi aati aesthetic reel, tu wahi chhapri meme dekh"),
                 ("acc1", "aesthetic? bhai tu mirror selfie me pout bana raha tha, konsi aesthetic h ye 💀"),
                 ("acc2", "aur caption me likha tha 'silent wolf moves alone' 😂😂😂"),
@@ -264,7 +264,7 @@ DAY_THEMATIC_THREADS = {
                 ("acc1", "kal Friday h! weekend ka kya scene h fir?"),
                 ("acc3", "bhai gaming night kare kya Saturday ko? poori raat Valo ya CS2?"),
                 ("acc2", "hn mai pizza arrange karunga, tum log bas time pe Discord pe aana"),
-                ("acc1", "acc3 pichli bar 11 baje bolke 1 baje online aaya tha"),
+                ("acc1", "Ruthvik bhai pichli bar 11 baje bolke 1 baje online aaya tha"),
                 ("acc3", "aaj alarm laga ke baithunga, tension mat lo")
             ]
         },
@@ -319,7 +319,7 @@ DAY_THEMATIC_THREADS = {
             "title": "Valorant Full Squad Assembly",
             "messages": [
                 ("acc2", "aaj 5-man squad full banana h Valo me, koi random teammate nhi chahiye"),
-                ("acc1", "acc3 ko Reyna mat lene dena, 3 kill karta h bas pura match"),
+                ("acc1", "Ruthvik bhai ko Reyna mat lene dena, 3 kill karta h bas pura match"),
                 ("acc3", "bhai mai Brimstone leke smokes daal dunga, par win karwao silver rank se nikalna h"),
                 ("acc2", "chalo done, 10 baje discord voice channel me sab connect ho jao")
             ]
@@ -365,7 +365,7 @@ DAY_THEMATIC_THREADS = {
             "messages": [
                 ("acc3", "maine kal raat se shuru kiya tha aur poora Vinland Saga season 2 khatam kar diya"),
                 ("acc1", "Thorfinn ka 'I have no enemies' arc peak character development h bhai"),
-                ("acc2", "aur idhar acc3 bolta h usko action ke bina anime pasand nhi aata 😂"),
+                ("acc2", "aur idhar Ruthvik bhai bolta h usko action ke bina anime pasand nhi aata 😂"),
                 ("acc3", "bhai farming arc dekh ke rona aa gaya tha sach me, emotion samajh"),
                 ("acc1", "ab subah 12 baje uthna aur kya")
             ]
@@ -560,7 +560,7 @@ DAILY_LIFE_THREADS = [
         "topic": "friend_roast_money",
         "title": "UPI Payment & Paisa Udhaar",
         "messages": [
-            ("acc1", "acc2 bhai kal jo chai sutta ka 140 rupaye hua tha wo GPay kar de"),
+            ("acc1", "MrFool bhai kal jo chai sutta ka 140 rupaye hua tha wo GPay kar de"),
             ("acc2", "bhai mera bank server down h, shaam ko pakka bhejunga"),
             ("acc3", "tera bank server pichle 6 mahine se down hi rehta h jab bhi paise maango 😂"),
             ("acc2", "arre sach bol raha hu bhai, screenshot bhejta hu error ka"),

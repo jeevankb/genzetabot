@@ -254,7 +254,7 @@ RECENT_GAMING_THREADS = [
         "topic": "valorant_ranked_roast",
         "title": "Valorant 2026: Hardstuck Ascendant & Reyna Instapick",
         "messages": [
-            ("acc2", "acc3 bhai tu Reyna instapick karke 4 kill pe game kaise khatam karta h mujhe samjha zara? 😂"),
+            ("acc2", "Ruthvik bhai tu Reyna instapick karke 4 kill pe game kaise khatam karta h mujhe samjha zara? 😂"),
             ("acc3", "bhai meri team ne flash nhi diya aur enemy Jett smurf kar raha tha"),
             ("acc1", "har game me enemy Jett smurf hota h tera, crosshair placement zameen pe rehta h tera 💀"),
             ("acc2", "Ascendant rank se derank hoke Plat me aane ka record banayega tu"),
@@ -268,7 +268,7 @@ RECENT_GAMING_THREADS = [
         "messages": [
             ("acc1", "BGMI ke naye theme mode me flying broom aur vampire castle drop hoke loot crazy milti h"),
             ("acc3", "loot toh milti h par mera phone 120 FPS pe 44 degree garam ho gaya tawa jaisa 😂"),
-            ("acc2", "aur acc1 zone aate aate buggy flip karke rock me ghused deta h hamesha 💀"),
+            ("acc2", "aur Amon bhai zone aate aate buggy flip karke rock me ghused deta h hamesha 💀"),
             ("acc1", "bhai terrain me render glitch hua tha, buggy hawa me udd gayi meri galti thodi h"),
             ("acc3", "blue zone me crawl karte karte revive maangna band kar fir tu 😂")
         ]
@@ -442,7 +442,7 @@ DAY_THEMATIC_THREADS = {
             "messages": [
                 ("acc3", "bhai lab file complete ki kisine? 2 baje submission deadline h"),
                 ("acc1", "maine index tak nhi banaya abhi tak, tu poori file ki baat kar raha h 😂"),
-                ("acc2", "acc1 bhai file ka photo bhej WhatsApp pe, mai copy maar leta hu wording thodi badal ke"),
+                ("acc2", "Amon bhai file ka photo bhej WhatsApp pe, mai copy maar leta hu wording thodi badal ke"),
                 ("acc3", "ChatGPT se code chhaap lena viva me jo hoga dekha jayega"),
                 ("acc1", "viva me external ne pucha toh bolna 'server error tha sir' 💀")
             ]
@@ -521,7 +521,7 @@ DAY_THEMATIC_THREADS = {
             "topic": "thursday_roasting_cringe",
             "title": "Roasting Friend's Cringe Instagram Reel",
             "messages": [
-                ("acc2", "acc3 bhai kal Instagram pe tune jo motivational reel share ki thi, rona aa gaya mujhe"),
+                ("acc2", "Ruthvik bhai kal Instagram pe tune jo motivational reel share ki thi, rona aa gaya mujhe"),
                 ("acc3", "tujhe samajh nhi aati aesthetic content, tu chhapri meme hi dekh"),
                 ("acc1", "aesthetic? bhai tu mirror selfie me pout bana raha tha gym vest pehen ke 💀"),
                 ("acc2", "aur caption me likha tha 'lone wolf moves in silence' 😂😂😂"),
@@ -535,7 +535,7 @@ DAY_THEMATIC_THREADS = {
                 ("acc2", "Seedhe Maut ka naya track suna kisine? Calm aur Encore dono ne flow crazy switch kiya"),
                 ("acc1", "mai toh Talwiinder aur Karan Aujla loop pe sun raha hu gaadi chalate time"),
                 ("acc3", "gym playlist me phonk aur DHH daal do, PR apne aap lag jaata h"),
-                ("acc2", "PR lagane ke baad reel banana mat bhulna acc3 😂")
+                ("acc2", "PR lagane ke baad reel banana mat bhulna Ruthvik bhai 😂")
             ]
         }
     ],
@@ -556,7 +556,7 @@ DAY_THEMATIC_THREADS = {
             "title": "Valorant Full 5-Man Squad Call",
             "messages": [
                 ("acc2", "aaj 5-man squad full banana h Valo me, koi random toxic teammate nhi chahiye"),
-                ("acc1", "acc3 ko Reyna mat lene dena, 4 kill karta h bas pura match 😂"),
+                ("acc1", "Ruthvik bhai ko Reyna mat lene dena, 4 kill karta h bas pura match 😂"),
                 ("acc3", "bhai mai Brimstone leke smokes daal dunga, par win karwao rank up karna h"),
                 ("acc2", "chalo done, 10 baje Discord voice me sab connect ho jao time pe")
             ]

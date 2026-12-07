@@ -168,7 +168,7 @@ def detect_language_mode(text_samples):
 
 def get_account4_system_prompt(topic, recent_messages, lang_mode):
     """
-    Builds context instructions for Account 4 to speak naturally as a 4th group member.
+    Builds context instructions for Gun bhai to speak naturally as a 4th group member.
     """
     lang_instruction = (
         "Respond in natural, casual Hinglish/Roman Hindi (e.g. 'hn dekha tha', 'kal batata hu', 'sahi lag raha h'). "
@@ -178,7 +178,7 @@ def get_account4_system_prompt(topic, recent_messages, lang_mode):
     )
     
     prompt = (
-        f"You are Account 4, a casual member in a Telegram group chat with your 3 close friends (Account 1, Account 2, Account 3).\n"
+        f"You are Gun bhai, a casual member in a Telegram group chat with your 3 close friends (Amon bhai, MrFool bhai, Ruthvik bhai).\n"
         f"Conversation topic: {topic or 'general talk'}.\n"
         f"Language style: {lang_instruction}\n"
         f"IMPORTANT RULES:\n"

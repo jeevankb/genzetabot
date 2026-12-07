@@ -112,7 +112,7 @@ MEME_CATALOG = [
         "title": "THE BLAME GAME",
         "character": "3 Spidermen Pointing",
         "emoji": "👉👈",
-        "punchline": "acc1, acc2, and acc3 blaming each other after losing 13-0 in ranked match 😂",
+        "punchline": "Amon bhai, MrFool bhai, and Ruthvik bhai blaming each other after losing 13-0 in ranked match 😂",
         "bg_color": (15, 25, 40),       # Dark Cobalt
         "accent_color": (59, 130, 246),  # Electric Blue
         "tag": "#TrioSquad #BlameGame #Derank"
