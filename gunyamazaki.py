@@ -705,7 +705,11 @@ async def chat_loop_watchdog():
 # ---------------------------------------------------------------------------
 # DUMMY WEB SERVER FOR FREE CLOUD HOSTING (RENDER / KOYEB)
 # ---------------------------------------------------------------------------
+LEGACY_INSTANCE_DISABLED = False
+
 async def health_check(request):
+    if LEGACY_INSTANCE_DISABLED:
+        return web.Response(text="Legacy duplicate instance disabled (Telegram OFF)")
     return web.Response(text="GenZetaBot is running safely 24/7!")
 
 async def keep_alive_pinger():
@@ -1293,6 +1297,8 @@ async def main():
     _render_url = (os.getenv("RENDER_EXTERNAL_URL") or "").lower()
     _render_name = (os.getenv("RENDER_SERVICE_NAME") or "").lower()
     if "genzetabot-1" in _render_url or _render_name == "genzetabot-1":
+        global LEGACY_INSTANCE_DISABLED
+        LEGACY_INSTANCE_DISABLED = True
         logging.warning("🛑 Legacy duplicate Render service (genzetabot-1) detected. Disabling Telegram clients so only primary service runs.")
         await start_web_server(enable_keep_alive=False)
         while True:
@@ -1307,11 +1313,14 @@ async def main():
     # 3. Persistent Connection & Self-Healing Loop
     watchdog_started = False
     configured_clients = set()
+    invalid_accounts = set()
     
     while True:
         try:
             # Connect User Accounts and Bot
             for acc_key, acc_data in accounts.items():
+                if acc_key in invalid_accounts:
+                    continue
                 session = acc_data.get("session")
                 bot_token = acc_data.get("bot_token")
                 api_id = acc_data["api_id"]
@@ -1323,6 +1332,7 @@ async def main():
                 if acc_key in clients and clients[acc_key]["client"].is_connected():
                     continue
 
+                client = None
                 try:
                     if bot_token and acc_key == "acc4":
                         client = TelegramClient(StringSession(), api_id, api_hash)
@@ -1340,8 +1350,21 @@ async def main():
                                 OUR_USER_IDS.add(me.id)
                         except Exception:
                             pass
+                    else:
+                        logging.error(f"Account {acc_data['name']} is not authorized. Skipping retries until updated.")
+                        invalid_accounts.add(acc_key)
+                        await client.disconnect()
                 except Exception as ce:
+                    err_str = str(ce)
                     logging.error(f"Failed to connect {acc_data['name']}: {ce}")
+                    if any(k in err_str for k in ("two different IP", "AuthKey", "SessionRevoked", "UserDeactivated", "AccessTokenExpired", "not authorized")):
+                        invalid_accounts.add(acc_key)
+                        logging.error(f"⛔ [{acc_data['name']}] Session/token invalidated — disabled auto-retry. Generate a fresh session/token in Render Environment.")
+                    if client is not None:
+                        try:
+                            await client.disconnect()
+                        except Exception:
+                            pass
 
             host_client = None
             for hk in ("acc4", "acc1", "acc2", "acc3"):
@@ -1451,6 +1474,8 @@ async def main():
                 ping_tick += 1
                 needs_reconnect = False
                 for acc_key, acc_data in accounts.items():
+                    if acc_key in invalid_accounts:
+                        continue
                     if not acc_data.get("session") and not acc_data.get("bot_token"):
                         continue
                     entry = clients.get(acc_key)
