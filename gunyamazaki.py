@@ -733,7 +733,7 @@ async def keep_alive_pinger():
             pass
         await asyncio.sleep(240)  # Ping every 4 minutes to prevent Render 15m idle sleep
 
-async def start_web_server():
+async def start_web_server(enable_keep_alive: bool = True):
     app = web.Application()
     app.router.add_get('/', health_check)
     runner = web.AppRunner(app)
@@ -742,7 +742,8 @@ async def start_web_server():
     site = web.TCPSite(runner, '0.0.0.0', port)
     await site.start()
     logging.info(f"🌐 Cloud Health Check web server active on port {port}.")
-    asyncio.create_task(keep_alive_pinger())
+    if enable_keep_alive:
+        asyncio.create_task(keep_alive_pinger())
 
 dummy_server = start_web_server
 
@@ -1287,6 +1288,15 @@ async def main():
     print("\n" + "="*50)
     print("   GENZETABOT - ROCK-SOLID CLASSIC EDITION")
     print("="*50)
+
+    # Guard against legacy duplicate Render service running simultaneously
+    _render_url = (os.getenv("RENDER_EXTERNAL_URL") or "").lower()
+    _render_name = (os.getenv("RENDER_SERVICE_NAME") or "").lower()
+    if "genzetabot-1" in _render_url or _render_name == "genzetabot-1":
+        logging.warning("🛑 Legacy duplicate Render service (genzetabot-1) detected. Disabling Telegram clients so only primary service runs.")
+        await start_web_server(enable_keep_alive=False)
+        while True:
+            await asyncio.sleep(3600)
 
     # 1. Start Cloud Web Server for Render
     await start_web_server()
