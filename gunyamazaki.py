@@ -234,7 +234,7 @@ processed_cmd_msg_ids = set()
 processed_lock_msg_ids = set()
 processed_human_msg_ids = set()
 cached_entities = {}
-OUR_USER_IDS = {5429173364, 8877720410}
+OUR_USER_IDS = {5429173364, 8877720410, 8890435909}
 
 # Initialize Google GenAI Client
 gemini_client = None
@@ -363,6 +363,11 @@ accounts = {
         "bot_token": os.getenv("ACC4_BOT_TOKEN") or os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("BOT_TOKEN"),
     }
 }
+if accounts["acc4"].get("bot_token") and ":" in accounts["acc4"]["bot_token"]:
+    try:
+        OUR_USER_IDS.add(int(accounts["acc4"]["bot_token"].split(":", 1)[0]))
+    except ValueError:
+        pass
 
 IST_TZ = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
@@ -832,7 +837,7 @@ def check_group_authorized(chat_id: int, event_chat=None) -> bool:
 # ---------------------------------------------------------------------------
 # SETUP COMMAND CONTROLLER (ATTACHED TO BOT AND ACC1 WITH STRICT GROUP FILTER)
 # ---------------------------------------------------------------------------
-def setup_commands(client_instance):
+def setup_commands(client_instance, is_bot: bool = False):
     """
     Registers command handlers on client_instance.
     Handles commands both WITH slash (/lockon) and WITHOUT slash (lockon).
@@ -872,27 +877,40 @@ def setup_commands(client_instance):
                 processed_cmd_msg_ids.clear()
             processed_cmd_msg_ids.add(msg_id)
         sent_ok = False
-        try:
-            await event.reply(text)
-            sent_ok = True
-        except Exception as re:
-            logging.warning(f"event.reply failed: {re}, attempting direct send fallback...")
-            for fk in ("acc4", "acc1", "acc2", "acc3"):
-                try:
-                    cl = clients.get(fk, {}).get("client")
-                    if cl and cl.is_connected():
-                        target_peer = await get_client_entity(fk) or getattr(event, 'input_chat', None) or event.chat_id
-                        await cl.send_message(target_peer, text)
-                        sent_ok = True
-                        break
-                except Exception as fe:
-                    logging.error(f"Fallback reply via {fk} failed: {fe}")
+        # Always prefer sending command replies via acc4 (Gun bhai Bot) when connected
+        bot_entry = clients.get("acc4")
+        if bot_entry and bot_entry.get("client") and bot_entry["client"].is_connected() and getattr(event, 'client', None) != bot_entry["client"]:
+            try:
+                bot_peer = await get_client_entity("acc4") or getattr(event, 'input_chat', None) or event.chat_id
+                await bot_entry["client"].send_message(bot_peer, text, reply_to=msg_id)
+                sent_ok = True
+            except Exception as be:
+                logging.debug(f"Bot preferred reply notice: {be}")
+        if not sent_ok:
+            try:
+                await event.reply(text)
+                sent_ok = True
+            except Exception as re:
+                logging.warning(f"event.reply failed: {re}, attempting direct send fallback...")
+                for fk in ("acc4", "acc1", "acc2", "acc3"):
+                    try:
+                        cl = clients.get(fk, {}).get("client")
+                        if cl and cl.is_connected():
+                            target_peer = await get_client_entity(fk) or getattr(event, 'input_chat', None) or event.chat_id
+                            await cl.send_message(target_peer, text)
+                            sent_ok = True
+                            break
+                    except Exception as fe:
+                        logging.error(f"Fallback reply via {fk} failed: {fe}")
         if not sent_ok and msg_id:
             processed_cmd_msg_ids.discard(msg_id)
 
-    def claim_cmd_execution(event) -> bool:
-        """Ensures each command message executes once even with listeners on all connected accounts."""
+    async def claim_cmd_execution(event) -> bool:
+        """Gives the Bot (acc4) first priority, and deduplicates so each command executes once."""
         msg_id = getattr(event, 'id', None)
+        if not is_bot and "acc4" in clients and clients["acc4"]["client"].is_connected():
+            # Yield briefly so acc4 (Bot) always claims and replies before acc1/acc2/acc3 fallback
+            await asyncio.sleep(0.8)
         if msg_id and msg_id in processed_lock_msg_ids:
             return False
         if msg_id:
@@ -912,7 +930,7 @@ def setup_commands(client_instance):
                 await reply_safely(event, f"❌ {reason}")
             return
 
-        if not claim_cmd_execution(event):
+        if not await claim_cmd_execution(event):
             return
             
         global chat_task, bot_active, CHAT_PAUSED
@@ -964,7 +982,7 @@ def setup_commands(client_instance):
             if reason:
                 await reply_safely(event, f"❌ {reason}")
             return
-        if not claim_cmd_execution(event):
+        if not await claim_cmd_execution(event):
             return
             
         global MESSAGE_DELAY
@@ -995,7 +1013,7 @@ def setup_commands(client_instance):
         allowed, _ = await check_command_auth(event, "stats")
         if not allowed:
             return
-        if not claim_cmd_execution(event):
+        if not await claim_cmd_execution(event):
             return
             
         is_running = (bot_active and chat_task is not None and not chat_task.done())
@@ -1025,7 +1043,7 @@ def setup_commands(client_instance):
             if reason:
                 await reply_safely(event, f"❌ {reason}")
             return
-        if not claim_cmd_execution(event):
+        if not await claim_cmd_execution(event):
             return
             
         global AUTO_DELETE_DELAY
@@ -1064,7 +1082,7 @@ def setup_commands(client_instance):
             if reason:
                 await reply_safely(event, f"❌ {reason}")
             return
-        if not claim_cmd_execution(event):
+        if not await claim_cmd_execution(event):
             return
         arg = event.pattern_match.group(1)
         valid_days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "auto"]
@@ -1090,7 +1108,7 @@ def setup_commands(client_instance):
         allowed, _ = await check_command_auth(event, "day")
         if not allowed:
             return
-        if not claim_cmd_execution(event):
+        if not await claim_cmd_execution(event):
             return
         today_ist = get_ist_day_name()
         mode_str = "MANUAL (Locked)" if manual_day_override else "AUTO (IST Midnight Rollover)"
@@ -1114,7 +1132,7 @@ def setup_commands(client_instance):
                 await reply_safely(event, f"❌ {reason}")
             return
 
-        if not claim_cmd_execution(event):
+        if not await claim_cmd_execution(event):
             return
         global CHAT_PAUSED
         if cmd == "pause":
@@ -1133,7 +1151,7 @@ def setup_commands(client_instance):
             if reason:
                 await reply_safely(event, f"❌ {reason}")
             return
-        if not claim_cmd_execution(event):
+        if not await claim_cmd_execution(event):
             return
         global MESSAGE_DELAY, AUTO_DELETE_DELAY, CHAT_PAUSED
         MESSAGE_DELAY = 15.0
@@ -1150,7 +1168,7 @@ def setup_commands(client_instance):
             if reason:
                 await reply_safely(event, f"❌ {reason}")
             return
-        if not claim_cmd_execution(event):
+        if not await claim_cmd_execution(event):
             return
         global AI_TOPIC
         arg = event.pattern_match.group(1)
@@ -1183,8 +1201,20 @@ def setup_commands(client_instance):
             msg = getattr(event, 'message', None)
             s_id = getattr(getattr(msg, 'from_id', None), 'user_id', None)
 
-        # Ignore messages sent by our own connected accounts to prevent loops
+        # Ignore messages sent by our own connected accounts or bots / status banners to prevent loops
         if s_id and s_id in OUR_USER_IDS:
+            return
+        msg_text = (event.raw_text or "").strip()
+        low_msg = msg_text.lower()
+        if any(b in low_msg for b in (
+            "automation locked on", "automation locked off",
+            "genzetabot operational stats", "active day switched",
+            "active daily dataset info", "auto-delete delay updated",
+            "speed locked:", "settings reset to factory defaults"
+        )):
+            return
+        sender_obj = getattr(event, 'sender', None)
+        if getattr(sender_obj, 'bot', False):
             return
 
         msg_id = getattr(event, 'id', None)
@@ -1193,7 +1223,6 @@ def setup_commands(client_instance):
         if AUTO_DELETE_DELAY > 0 and event.message:
             asyncio.create_task(delete_other_message(event.message, AUTO_DELETE_DELAY))
 
-        msg_text = (event.raw_text or "").strip()
         if not msg_text:
             return
 
@@ -1393,7 +1422,7 @@ async def main():
                 if acc_key in clients and clients[acc_key]["client"].is_connected():
                     cl = clients[acc_key]["client"]
                     if cl not in configured_clients:
-                        setup_commands(cl)
+                        setup_commands(cl, is_bot=(acc_key == "acc4"))
                         configured_clients.add(cl)
                     active_listener_names.append(accounts[acc_key]["name"])
 
