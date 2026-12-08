@@ -863,7 +863,7 @@ def setup_commands(client_instance):
         return False
 
     async def reply_safely(event, text):
-        # Prevent double reply if both bot and user account see the same command
+        # Prevent double reply if multiple connected accounts see the same command
         msg_id = getattr(event, 'id', None)
         if msg_id and msg_id in processed_cmd_msg_ids:
             return
@@ -877,7 +877,7 @@ def setup_commands(client_instance):
             sent_ok = True
         except Exception as re:
             logging.warning(f"event.reply failed: {re}, attempting direct send fallback...")
-            for fk in ("acc4", "acc1"):
+            for fk in ("acc4", "acc1", "acc2", "acc3"):
                 try:
                     cl = clients.get(fk, {}).get("client")
                     if cl and cl.is_connected():
@@ -890,7 +890,18 @@ def setup_commands(client_instance):
         if not sent_ok and msg_id:
             processed_cmd_msg_ids.discard(msg_id)
 
-    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?(lockon|lockoff)(?:@genzetabot)?$'))
+    def claim_cmd_execution(event) -> bool:
+        """Ensures each command message executes once even with listeners on all connected accounts."""
+        msg_id = getattr(event, 'id', None)
+        if msg_id and msg_id in processed_lock_msg_ids:
+            return False
+        if msg_id:
+            if len(processed_lock_msg_ids) > 200:
+                processed_lock_msg_ids.clear()
+            processed_lock_msg_ids.add(msg_id)
+        return True
+
+    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?(lockon|lockoff)(?:@[a-zA-Z0-9_]+)?$'))
     async def lock_handler(event):
         cmd = event.pattern_match.group(1).lower()
         if await should_skip(event, cmd):
@@ -901,14 +912,8 @@ def setup_commands(client_instance):
                 await reply_safely(event, f"❌ {reason}")
             return
 
-        msg_id = getattr(event, 'id', None)
-        if msg_id and msg_id in processed_lock_msg_ids:
+        if not claim_cmd_execution(event):
             return
-        if msg_id:
-            processed_lock_msg_ids.add(msg_id)
-            if len(processed_lock_msg_ids) > 200:
-                processed_lock_msg_ids.clear()
-                processed_lock_msg_ids.add(msg_id)
             
         global chat_task, bot_active, CHAT_PAUSED
         if cmd == "lockon":
@@ -950,7 +955,7 @@ def setup_commands(client_instance):
             await reply_safely(event, "🛑 **Automation Locked Off.** Background chat sequence is stopped immediately.")
             logging.info(f"Automation LOCKED OFF by sender {event.sender_id}")
 
-    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?(setspeed|speed)(?:@genzetabot)?(?:\s+(.+))?$'))
+    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?(setspeed|speed)(?:@[a-zA-Z0-9_]+)?(?:\s+(.+))?$'))
     async def speed_handler(event):
         if await should_skip(event, "setspeed"):
             return
@@ -958,6 +963,8 @@ def setup_commands(client_instance):
         if not allowed:
             if reason:
                 await reply_safely(event, f"❌ {reason}")
+            return
+        if not claim_cmd_execution(event):
             return
             
         global MESSAGE_DELAY
@@ -981,12 +988,14 @@ def setup_commands(client_instance):
         except ValueError:
             await reply_safely(event, "❌ Invalid format. Use e.g. `setspeed 5s`, `setspeed 15s`, `setspeed 1m`.")
 
-    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?stats(?:@genzetabot)?$'))
+    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?stats(?:@[a-zA-Z0-9_]+)?$'))
     async def stats_handler(event):
         if await should_skip(event, "stats"):
             return
         allowed, _ = await check_command_auth(event, "stats")
         if not allowed:
+            return
+        if not claim_cmd_execution(event):
             return
             
         is_running = (bot_active and chat_task is not None and not chat_task.done())
@@ -1007,7 +1016,7 @@ def setup_commands(client_instance):
             f"• Target Whitelist: `{TARGET_CHAT}`"
         )
 
-    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?setdelete(?:@genzetabot)?(?:\s+(.+))?$'))
+    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?setdelete(?:@[a-zA-Z0-9_]+)?(?:\s+(.+))?$'))
     async def delete_handler(event):
         if await should_skip(event, "setdelete"):
             return
@@ -1015,6 +1024,8 @@ def setup_commands(client_instance):
         if not allowed:
             if reason:
                 await reply_safely(event, f"❌ {reason}")
+            return
+        if not claim_cmd_execution(event):
             return
             
         global AUTO_DELETE_DELAY
@@ -1044,7 +1055,7 @@ def setup_commands(client_instance):
         except ValueError:
             await reply_safely(event, "❌ Invalid format. Use e.g. `setdelete 9d`, `setdelete 5m`, `setdelete 360s`.")
 
-    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?setday(?:@genzetabot)?(?:\s+(.+))?$'))
+    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?setday(?:@[a-zA-Z0-9_]+)?(?:\s+(.+))?$'))
     async def setday_handler(event):
         if await should_skip(event, "setday"):
             return
@@ -1052,6 +1063,8 @@ def setup_commands(client_instance):
         if not allowed:
             if reason:
                 await reply_safely(event, f"❌ {reason}")
+            return
+        if not claim_cmd_execution(event):
             return
         arg = event.pattern_match.group(1)
         valid_days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "auto"]
@@ -1064,18 +1077,20 @@ def setup_commands(client_instance):
             manual_day_override = False
             today_ist = get_ist_day_name()
             load_csv(today_ist)
-            await reply_safely(event, f"📅 **Active Day set to AUTO!**\nSynced to real-time day: **{today_ist.capitalize()}** (`{CSV_FILE}`) with {len(conversation_script)} messages.\nM раздела: Automatic midnight IST rollover is ACTIVE.")
+            await reply_safely(event, f"📅 **Active Day set to AUTO!**\nSynced to real-time day: **{today_ist.capitalize()}** (`{CSV_FILE}`) with {len(conversation_script)} messages.\nMode: Automatic midnight IST rollover is ACTIVE.")
         else:
             manual_day_override = True
             load_csv(target)
             await reply_safely(event, f"📅 **Active Day Switched to {target.capitalize()}!** (Manual Override)\nLoaded `{CSV_FILE}` with {len(conversation_script)} messages.\nTip: Use `/setday auto` to restore automatic IST rollover.")
 
-    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?day(?:@genzetabot)?$'))
+    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?day(?:@[a-zA-Z0-9_]+)?$'))
     async def day_handler(event):
         if await should_skip(event, "day"):
             return
         allowed, _ = await check_command_auth(event, "day")
         if not allowed:
+            return
+        if not claim_cmd_execution(event):
             return
         today_ist = get_ist_day_name()
         mode_str = "MANUAL (Locked)" if manual_day_override else "AUTO (IST Midnight Rollover)"
@@ -1088,7 +1103,7 @@ def setup_commands(client_instance):
             f"Tip: Use `/setday auto` to sync with real-time day or `/setday <day>` to lock a specific day."
         )
 
-    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?(pause|resume)(?:@genzetabot)?$'))
+    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?(pause|resume)(?:@[a-zA-Z0-9_]+)?$'))
     async def pause_handler(event):
         cmd = event.pattern_match.group(1).lower()
         if await should_skip(event, cmd):
@@ -1099,14 +1114,8 @@ def setup_commands(client_instance):
                 await reply_safely(event, f"❌ {reason}")
             return
 
-        msg_id = getattr(event, 'id', None)
-        if msg_id and msg_id in processed_lock_msg_ids:
+        if not claim_cmd_execution(event):
             return
-        if msg_id:
-            processed_lock_msg_ids.add(msg_id)
-            if len(processed_lock_msg_ids) > 200:
-                processed_lock_msg_ids.clear()
-                processed_lock_msg_ids.add(msg_id)
         global CHAT_PAUSED
         if cmd == "pause":
             CHAT_PAUSED = True
@@ -1115,7 +1124,7 @@ def setup_commands(client_instance):
             CHAT_PAUSED = False
             await reply_safely(event, "▶️ Chat automation is now **RESUMED**.")
 
-    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?resetgroup(?:@genzetabot)?$'))
+    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?resetgroup(?:@[a-zA-Z0-9_]+)?$'))
     async def resetgroup_handler(event):
         if await should_skip(event, "resetgroup"):
             return
@@ -1124,13 +1133,15 @@ def setup_commands(client_instance):
             if reason:
                 await reply_safely(event, f"❌ {reason}")
             return
+        if not claim_cmd_execution(event):
+            return
         global MESSAGE_DELAY, AUTO_DELETE_DELAY, CHAT_PAUSED
         MESSAGE_DELAY = 15.0
         AUTO_DELETE_DELAY = 777600
         CHAT_PAUSED = False
         await reply_safely(event, "🔄 Settings reset to factory defaults (Speed: 15.0s, Delete: 9 days).")
 
-    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?topic(?:@genzetabot)?(?:\s+(.+))?$'))
+    @client_instance.on(events.NewMessage(pattern=r'(?i)^[/.!]?topic(?:@[a-zA-Z0-9_]+)?(?:\s+(.+))?$'))
     async def topic_handler(event):
         if await should_skip(event, "topic"):
             return
@@ -1138,6 +1149,8 @@ def setup_commands(client_instance):
         if not allowed:
             if reason:
                 await reply_safely(event, f"❌ {reason}")
+            return
+        if not claim_cmd_execution(event):
             return
         global AI_TOPIC
         arg = event.pattern_match.group(1)
@@ -1291,14 +1304,14 @@ async def main():
                 except Exception as ce:
                     logging.error(f"Failed to connect {acc_data['name']}: {ce}")
 
-            if "acc4" in clients and clients["acc4"]["client"].is_connected():
-                host_client = clients["acc4"]["client"]
-                logging.info("Gun bhai (Bot) online as primary command host.")
-            elif "acc1" in clients and clients["acc1"]["client"].is_connected():
-                host_client = clients["acc1"]["client"]
-                logging.info("Amon bhai online as primary command host (Gun bhai fallback).")
-            else:
-                logging.error("No active host client (Amon bhai or Gun bhai) available! Retrying in 10s...")
+            host_client = None
+            for hk in ("acc4", "acc1", "acc2", "acc3"):
+                if hk in clients and clients[hk]["client"].is_connected():
+                    host_client = clients[hk]["client"]
+                    logging.info(f"{accounts[hk]['name']} online as primary command host.")
+                    break
+            if not host_client:
+                logging.error("No active Telegram client available! Retrying in 10s...")
                 await asyncio.sleep(10)
                 continue
 
@@ -1374,15 +1387,17 @@ async def main():
                 if acc_key in clients and clients[acc_key]["client"].is_connected():
                     await get_client_entity(acc_key)
 
-            # Register command listeners on BOTH Gun bhai (Bot) and Amon bhai once (strictly scoped to target group)
-            if host_client not in configured_clients:
-                setup_commands(host_client)
-                configured_clients.add(host_client)
-            if "acc1" in clients and clients["acc1"]["client"].is_connected() and clients["acc1"]["client"] not in configured_clients:
-                setup_commands(clients["acc1"]["client"])
-                configured_clients.add(clients["acc1"]["client"])
+            # Register command listeners on ALL connected clients (with per-message dedup so only 1 replies)
+            active_listener_names = []
+            for acc_key in ("acc4", "acc1", "acc2", "acc3"):
+                if acc_key in clients and clients[acc_key]["client"].is_connected():
+                    cl = clients[acc_key]["client"]
+                    if cl not in configured_clients:
+                        setup_commands(cl)
+                        configured_clients.add(cl)
+                    active_listener_names.append(accounts[acc_key]["name"])
 
-            logging.info("Command Controllers active on Gun bhai (@genzetabot) and Amon bhai.")
+            logging.info(f"Command Controllers active on: {', '.join(active_listener_names)}.")
             logging.info(f"Listening for lockon / lockoff commands strictly in {TARGET_CHAT}...")
 
             # Start Auto-Recovery Watchdog
@@ -1390,9 +1405,40 @@ async def main():
                 asyncio.create_task(chat_loop_watchdog())
                 watchdog_started = True
 
-            # Keep all connected clients alive simultaneously
-            connected_clients = [c["client"] for c in clients.values() if c.get("client") and c["client"].is_connected()]
-            await asyncio.gather(*[c.run_until_disconnected() for c in connected_clients], return_exceptions=True)
+            # Active Connection Health Monitor: checks disconnect every 15s and RPC ping every 60s
+            ping_tick = 0
+            while True:
+                await asyncio.sleep(15)
+                ping_tick += 1
+                needs_reconnect = False
+                for acc_key, acc_data in accounts.items():
+                    if not acc_data.get("session") and not acc_data.get("bot_token"):
+                        continue
+                    entry = clients.get(acc_key)
+                    cl = entry.get("client") if entry else None
+                    if not cl or not cl.is_connected():
+                        logging.warning(f"⚠️ [{acc_data['name']}] Disconnected! Triggering auto-reconnect...")
+                        if cl:
+                            configured_clients.discard(cl)
+                        clients.pop(acc_key, None)
+                        cached_entities.pop(acc_key, None)
+                        needs_reconnect = True
+                        continue
+                    if ping_tick % 4 == 0:
+                        try:
+                            await asyncio.wait_for(cl.get_me(), timeout=10.0)
+                        except Exception as pe:
+                            logging.warning(f"⚠️ [{acc_data['name']}] Health ping failed ({pe}). Reconnecting...")
+                            try:
+                                await cl.disconnect()
+                            except Exception:
+                                pass
+                            configured_clients.discard(cl)
+                            clients.pop(acc_key, None)
+                            cached_entities.pop(acc_key, None)
+                            needs_reconnect = True
+                if needs_reconnect:
+                    break
 
         except Exception as e:
             logging.error(f"Telegram connection dropped or interrupted: {e}. Auto-reconnecting in 5 seconds...")
